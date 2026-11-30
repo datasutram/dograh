@@ -79,6 +79,6 @@
     "source-map-support": "^0.5.21",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.12"
   }
 }
