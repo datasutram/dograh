@@ -32,7 +32,7 @@
     "@radix-ui/react-switch": "^1.1.4",
     "@radix-ui/react-tabs": "^1.1.13",
     "@radix-ui/react-tooltip": "^1.2.8",
-    "@sentry/nextjs": "^10.63.0",
+    "@sentry/nextjs": "^10.75.2",
     "@stackframe/stack": "^2.8.80",
     "@xyflow/react": "^12.10.2",
     "class-variance-authority": "^0.7.1",
