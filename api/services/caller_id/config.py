@@ -3,11 +3,13 @@
 Nothing here needs a migration. Settings live in JSON columns that already
 exist and that the rest of the codebase merges key by key:
 
-* campaign  -> ``campaigns.orchestrator_metadata[ROTATION_KEY]``
-* number    -> ``telephony_phone_numbers.extra_metadata[ROTATION_KEY]``
+* campaign   -> ``campaigns.orchestrator_metadata[ROTATION_KEY]``
+* number     -> ``telephony_phone_numbers.extra_metadata[ROTATION_KEY]``
+* API calls  -> organization configuration ``ROTATION_KEY``:
+                ``{"api_calls": {"<telephony_configuration_id>": {...}}}``
 
-Runtime state (round-robin counters, daily counts, last number per customer)
-lives in Redis under ``REDIS_PREFIX``.
+Runtime state (round-robin counters, daily counts, last number per customer,
+health cooldowns) lives in Redis under ``REDIS_PREFIX``.
 """
 
 import os
@@ -51,17 +53,38 @@ class NumberRotationSettings(BaseModel):
     min_gap_seconds: int = Field(default=0, ge=0, le=MAX_MIN_GAP_SECONDS)
 
 
-class CampaignRotationSettings(BaseModel):
-    """Per campaign settings, stored in the campaign's orchestrator metadata."""
+class HealthSettings(BaseModel):
+    """Pause caller IDs whose answer rate collapses (likely spam-flagged).
+
+    A number is paused when, over the last ``window_hours``, it has at least
+    ``min_attempts`` finished calls and fewer than ``min_answer_rate`` of them
+    were answered by a person. It is paused for ``cooldown_minutes`` and then
+    judged only on calls placed after the pause, so old bad calls do not
+    immediately pause it again.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    enabled: bool = False
+    min_attempts: int = Field(default=50, ge=5, le=100_000)
+    window_hours: int = Field(default=24, ge=1, le=168)
+    min_answer_rate: float = Field(default=0.05, ge=0.0, le=1.0)
+    cooldown_minutes: int = Field(default=360, ge=5, le=10_080)
+
+
+class RotationSettings(BaseModel):
+    """Rotation settings for a campaign, or for API calls on one configuration."""
 
     model_config = ConfigDict(extra="ignore")
 
     enabled: bool = False
     strategy: Literal["round_robin", "weighted_round_robin"] = "round_robin"
+    # Campaigns: on a retry. API calls: on any repeat call to the same customer.
     avoid_previous_on_retry: bool = True
     sticky_per_customer: bool = False
     # Subset of the configuration's numbers to rotate over; None = all active.
     number_ids: Optional[list[int]] = None
+    health: HealthSettings = Field(default_factory=HealthSettings)
 
     @model_validator(mode="after")
     def _sticky_excludes_avoid_previous(self):
@@ -74,15 +97,36 @@ class CampaignRotationSettings(BaseModel):
         return self
 
 
-def campaign_settings(campaign: Any) -> CampaignRotationSettings:
-    """Read a campaign's settings; anything unreadable counts as disabled."""
-    raw = (getattr(campaign, "orchestrator_metadata", None) or {}).get(ROTATION_KEY)
+# Kept for readability at the campaign call sites.
+CampaignRotationSettings = RotationSettings
+
+
+def parse_rotation_settings(raw: Any) -> RotationSettings:
+    """Stored settings -> model; anything unreadable counts as disabled."""
     if not isinstance(raw, dict):
-        return CampaignRotationSettings()
+        return RotationSettings()
     try:
-        return CampaignRotationSettings.model_validate(raw)
+        return RotationSettings.model_validate(raw)
     except ValueError:
-        return CampaignRotationSettings()
+        return RotationSettings()
+
+
+def campaign_settings(campaign: Any) -> RotationSettings:
+    """Read a campaign's settings; anything unreadable counts as disabled."""
+    meta = getattr(campaign, "orchestrator_metadata", None) or {}
+    return parse_rotation_settings(meta.get(ROTATION_KEY))
+
+
+def api_call_settings(
+    org_value: Any, telephony_configuration_id: int
+) -> RotationSettings:
+    """Read one configuration's API-call settings from the org configuration value."""
+    api_calls = (
+        (org_value or {}).get("api_calls") if isinstance(org_value, dict) else None
+    )
+    if not isinstance(api_calls, dict):
+        return RotationSettings()
+    return parse_rotation_settings(api_calls.get(str(telephony_configuration_id)))
 
 
 def number_settings(extra_metadata: Optional[dict]) -> NumberRotationSettings:

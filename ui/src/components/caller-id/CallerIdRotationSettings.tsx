@@ -4,18 +4,9 @@
 // (fork-owned, datasutram). Renders nothing when the server has rotation
 // switched off, so an upstream-only deployment looks unchanged.
 
-import Link from 'next/link';
 import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
-import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { detailFromError } from '@/lib/apiError';
@@ -28,9 +19,9 @@ import {
     getCallerIdStatus,
     getCampaignRotation,
     listCallerIdNumbers,
-    type RotationStrategy,
     updateCampaignRotation,
 } from './api';
+import RotationOptions from './RotationOptions';
 
 export interface CallerIdRotationHandle {
     /** Persist the settings for a campaign; returns an error message or null. */
@@ -121,16 +112,9 @@ export default function CallerIdRotationSettings({
     if (!available) return null;
 
     const activeNumbers = numbers.filter((n) => n.is_active);
-    const chosen = new Set(settings.number_ids ?? []);
     const poolSize = settings.number_ids
-        ? activeNumbers.filter((n) => chosen.has(n.id)).length
+        ? activeNumbers.filter((n) => settings.number_ids?.includes(n.id)).length
         : activeNumbers.length;
-
-    const toggleNumber = (id: number, checked: boolean) => {
-        const next = new Set(chosen);
-        if (checked) next.add(id); else next.delete(id);
-        update({ number_ids: next.size ? Array.from(next).sort((a, b) => a - b) : null });
-    };
 
     return (
         <div className="space-y-6">
@@ -155,85 +139,14 @@ export default function CallerIdRotationSettings({
                 {loadError && <p className="text-sm text-destructive">{loadError}</p>}
 
                 {settings.enabled && (
-                    <div className="space-y-4 pl-4 border-l-2 border-muted">
-                        <div className="space-y-2">
-                            <Label htmlFor="caller-id-strategy">Strategy</Label>
-                            <Select
-                                value={settings.strategy}
-                                onValueChange={(strategy) => update({ strategy: strategy as RotationStrategy })}
-                            >
-                                <SelectTrigger id="caller-id-strategy">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="round_robin">Round robin (equal share)</SelectItem>
-                                    <SelectItem value="weighted_round_robin">Weighted (use number weights)</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <p className="text-sm text-muted-foreground">
-                                Weights, daily caps and minimum gaps are set per number on the{' '}
-                                {telephonyConfigurationId ? (
-                                    <Link
-                                        href={`/telephony-configurations/${telephonyConfigurationId}`}
-                                        className="underline font-medium"
-                                    >
-                                        telephony configuration
-                                    </Link>
-                                ) : 'telephony configuration'}{' '}
-                                page.
-                            </p>
-                        </div>
-
-                        <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                                <span className="text-sm">Use a different number on retry</span>
-                                <Switch
-                                    checked={settings.avoid_previous_on_retry}
-                                    onCheckedChange={(on) => update({
-                                        avoid_previous_on_retry: on,
-                                        ...(on ? { sticky_per_customer: false } : {}),
-                                    })}
-                                />
-                            </div>
-                            <div className="flex items-center justify-between">
-                                <span className="text-sm">Keep the same number per customer</span>
-                                <Switch
-                                    checked={settings.sticky_per_customer}
-                                    onCheckedChange={(on) => update({
-                                        sticky_per_customer: on,
-                                        ...(on ? { avoid_previous_on_retry: false } : {}),
-                                    })}
-                                />
-                            </div>
-                        </div>
-
-                        {activeNumbers.length > 0 && (
-                            <div className="space-y-2">
-                                <Label>Numbers to use</Label>
-                                <p className="text-sm text-muted-foreground">
-                                    Leave all unticked to rotate across every active number.
-                                </p>
-                                <div className="max-h-48 space-y-2 overflow-y-auto">
-                                    {activeNumbers.map((n) => (
-                                        <label key={n.id} className="flex items-center gap-2 text-sm">
-                                            <Checkbox
-                                                checked={chosen.has(n.id)}
-                                                onCheckedChange={(c) => toggleNumber(n.id, c === true)}
-                                            />
-                                            <span className="font-mono">{n.address}</span>
-                                            {n.label && <span className="text-muted-foreground">{n.label}</span>}
-                                            {settings.strategy === 'weighted_round_robin' && (
-                                                <span className="text-muted-foreground">· weight {n.rotation.weight}</span>
-                                            )}
-                                            {n.rotation.daily_cap != null && (
-                                                <span className="text-muted-foreground">· cap {n.rotation.daily_cap}/day</span>
-                                            )}
-                                        </label>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
+                    <RotationOptions
+                        idPrefix="campaign-caller-id"
+                        settings={settings}
+                        onChange={update}
+                        numbers={numbers}
+                        telephonyConfigurationId={telephonyConfigurationId}
+                        repeatLabel="Use a different number on retry"
+                    />
                 )}
             </div>
         </div>
