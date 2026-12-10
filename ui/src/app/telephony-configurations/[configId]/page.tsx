@@ -30,6 +30,7 @@ import type {
   PhoneNumberResponse,
   TelephonyConfigurationDetail,
 } from "@/client/types.gen";
+import CallerIdNumbersCard from "@/components/caller-id/CallerIdNumbersCard";
 import { PageShell } from "@/components/layout/PageShell";
 import { ConfigFormDialog } from "@/components/telephony/ConfigFormDialog";
 import { PhoneNumberDialog } from "@/components/telephony/PhoneNumberDialog";
@@ -685,6 +686,11 @@ export default function TelephonyConfigurationDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* datasutram: caller-id-rotation */}
+      {config.supports_outbound !== false && (
+        <CallerIdNumbersCard configId={configId} refreshKey={phoneNumbers} />
+      )}
 
       <ConfigFormDialog
         open={editConfigOpen}

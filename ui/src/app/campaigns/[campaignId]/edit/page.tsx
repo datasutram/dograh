@@ -2,7 +2,7 @@
 
 import { ArrowLeft } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ITimezoneOption } from 'react-timezone-select';
 import { toast } from 'sonner';
 
@@ -13,6 +13,7 @@ import {
     updateCampaignApiV1CampaignCampaignIdPatch
 } from '@/client/sdk.gen';
 import type { CampaignResponse, TrafficVariantRequest } from '@/client/types.gen';
+import CallerIdRotationSettings, { type CallerIdRotationHandle } from '@/components/caller-id/CallerIdRotationSettings';
 import { PageShell } from '@/components/layout/PageShell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -30,6 +31,7 @@ export default function EditCampaignPage() {
     const router = useRouter();
     const params = useParams();
     const campaignId = parseInt(params.campaignId as string);
+    const callerIdRotation = useRef<CallerIdRotationHandle>(null); // datasutram: caller-id-rotation
 
     // Loading state
     const [isLoading, setIsLoading] = useState(true);
@@ -278,6 +280,13 @@ export default function EditCampaignPage() {
             }
 
             if (response.data) {
+                // datasutram: caller-id-rotation
+                const rotationError = await callerIdRotation.current?.save(campaignId);
+                if (rotationError) {
+                    setSubmitError(rotationError);
+                    toast.error(rotationError);
+                    return;
+                }
                 toast.success('Campaign updated successfully');
                 router.push(`/campaigns/${campaignId}`);
             }
@@ -390,6 +399,13 @@ export default function EditCampaignPage() {
                             onCircuitBreakerWindowSecondsChange={setCircuitBreakerWindowSeconds}
                             circuitBreakerMinCalls={circuitBreakerMinCalls}
                             onCircuitBreakerMinCallsChange={setCircuitBreakerMinCalls}
+                        />
+
+                        {/* datasutram: caller-id-rotation */}
+                        <CallerIdRotationSettings
+                            ref={callerIdRotation}
+                            campaignId={campaignId}
+                            telephonyConfigurationId={campaign?.telephony_configuration_id ?? null}
                         />
 
                         {submitError && (
