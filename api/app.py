@@ -24,6 +24,11 @@ if SENTRY_DSN and (
     )
     print(f"Sentry initialized in environment: {ENVIRONMENT}")
 
+# datasutram: sentry-everywhere (tags/logs if upstream initialised; else inits only when DATASUTRAM_SENTRY_ENABLED=true)
+from api.utils.sentry_setup import init_sentry
+
+init_sentry("web")
+
 
 from contextlib import asynccontextmanager
 
