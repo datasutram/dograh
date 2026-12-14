@@ -569,4 +569,7 @@ async def main():
 
 
 if __name__ == "__main__":
+    from api.utils.sentry_setup import init_sentry  # datasutram: sentry-everywhere
+
+    init_sentry("campaign-orchestrator")  # datasutram: sentry-everywhere
     asyncio.run(main())

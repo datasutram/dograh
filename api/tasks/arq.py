@@ -11,6 +11,11 @@ from api.tasks.function_names import FunctionNames
 
 setup_logging()
 
+# datasutram: sentry-everywhere (no-op unless this is the arq worker process)
+from api.utils.sentry_setup import init_sentry_if_arq_worker
+
+init_sentry_if_arq_worker()
+
 # Now import ARQ and task dependencies
 from arq import create_pool, cron
 from arq.connections import ArqRedis, RedisSettings
