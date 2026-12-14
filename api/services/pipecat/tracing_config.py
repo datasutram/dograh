@@ -1,4 +1,5 @@
 import base64
+import contextvars
 import json
 import re
 
@@ -90,8 +91,32 @@ def with_usage_details(span):
     )
 
 
+_campaign_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar(
+    "campaign_id", default=None
+)
+
+
+def get_current_campaign_id() -> str | None:
+    """Campaign of the workflow run being traced, or None outside a campaign."""
+    return _campaign_id_var.get()
+
+
+def set_current_campaign_id(campaign_id) -> None:
+    """Set (or clear with None) the campaign stamped on spans started from here."""
+    _campaign_id_var.set(None if campaign_id is None else str(campaign_id))
+
+
+def campaign_session_id(campaign_id) -> str:
+    """Langfuse session id shared by every call and span of a campaign."""
+    return f"campaign-{campaign_id}"
+
+
 class _OrgAttributeSpanProcessor(SpanProcessor):
-    """Stamps each span with the current org_id from the async context var."""
+    """Stamps each span with the current org_id and campaign from context vars.
+
+    Campaign spans (LLM, TTS, STT, tools, post-call work) all carry the
+    campaign's Langfuse session id so observations can be filtered by campaign.
+    """
 
     def on_start(self, span, parent_context=None):
         from pipecat.utils.run_context import get_current_org_id
@@ -99,6 +124,13 @@ class _OrgAttributeSpanProcessor(SpanProcessor):
         org_id = get_current_org_id()
         if org_id:
             span.set_attribute("dograh.org_id", str(org_id))
+
+        campaign_id = get_current_campaign_id()
+        if campaign_id:
+            span.set_attribute("langfuse.session.id", campaign_session_id(campaign_id))
+            span.set_attribute(
+                "langfuse.observation.metadata.campaign_id", str(campaign_id)
+            )
 
     def on_end(self, span):
         pass

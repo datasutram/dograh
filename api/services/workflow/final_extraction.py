@@ -26,6 +26,7 @@ from api.services.configuration.run_model_configuration import (
 from api.services.managed_model_services import MPS_CORRELATION_ID_CONTEXT_KEY
 from api.services.pipecat.fallback_llm import FallbackLLMProcessor
 from api.services.pipecat.service_factory import create_llm_service
+from api.services.pipecat.tracing_config import set_current_campaign_id
 from api.services.workflow.conversation_history import (
     build_conversation_history,
     has_user_turns,
@@ -123,6 +124,7 @@ async def run_final_extraction(run_id: int, organization_id: int, token: str) ->
         return
     set_current_run_id(str(run_id))
     set_current_org_id(organization_id)
+    set_current_campaign_id(run.campaign_id)
     variables: dict = {}
     disposition = None
     disposition_request: dict = {}

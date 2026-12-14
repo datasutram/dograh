@@ -7,6 +7,7 @@ from loguru import logger
 from pipecat.utils.run_context import set_current_org_id, set_current_run_id
 
 from api.db import db_client
+from api.services.pipecat.tracing_config import set_current_campaign_id
 from api.services.telephony.external_pbx_writeback import sync_external_pbx_call_record
 from api.services.workflow.final_extraction import run_final_extraction
 from api.services.workflow_run_billing import (
@@ -28,6 +29,7 @@ async def process_workflow_completion(_ctx, workflow_run_id: int):
     if run is None or organization_id is None:
         return
     set_current_org_id(organization_id)
+    set_current_campaign_id(run.campaign_id)
     tracked = bool((run.extra or {}).get("workflow_completion"))
     token = uuid.uuid4().hex
     steps = []

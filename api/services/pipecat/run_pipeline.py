@@ -77,7 +77,9 @@ from api.services.pipecat.termination_funnel_processor import (
     TerminationFunnelProcessor,
 )
 from api.services.pipecat.tracing_config import (
+    campaign_session_id,
     ensure_tracing,
+    set_current_campaign_id,
 )
 from api.services.pipecat.transcript_log_coordinator import TranscriptLogCoordinator
 from api.services.pipecat.transport_setup import create_webrtc_transport
@@ -151,7 +153,7 @@ def call_trace_attributes(workflow_run) -> dict:
         attributes["langfuse.trace.metadata.workflow_id"] = str(workflow_id)
     campaign_id = getattr(workflow_run, "campaign_id", None)
     if campaign_id is not None:
-        attributes["langfuse.session.id"] = f"campaign-{campaign_id}"
+        attributes["langfuse.session.id"] = campaign_session_id(campaign_id)
         attributes["langfuse.trace.metadata.campaign_id"] = str(campaign_id)
     return attributes
 
@@ -437,6 +439,7 @@ async def _run_pipeline_telephony_impl(
         raise HTTPException(status_code=404, detail="Workflow run not found")
     if workflow_run.workflow_id != workflow_id:
         raise HTTPException(status_code=400, detail="workflow_run_workflow_mismatch")
+    set_current_campaign_id(workflow_run.campaign_id)
 
     # Marked here, once the stream has started, rather than when the socket
     # connects: some carriers open the socket while the callee is still
@@ -592,6 +595,7 @@ async def _run_pipeline_smallwebrtc_impl(
             status_code=400,
             detail="workflow_run_workflow_mismatch",
         )
+    set_current_campaign_id(workflow_run.campaign_id)
 
     run_configs = (
         (workflow_run.definition.workflow_configurations or {}) if workflow_run else {}
@@ -700,6 +704,7 @@ async def _run_pipeline_impl(
             status_code=400,
             detail="workflow_run_workflow_mismatch",
         )
+    set_current_campaign_id(workflow_run.campaign_id)
 
     # If the workflow run is already completed, we don't need to run it again
     if workflow_run.is_completed:

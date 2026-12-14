@@ -11,7 +11,10 @@ from loguru import logger
 from pipecat.utils.run_context import set_current_org_id
 
 from api.db import db_client
-from api.services.pipecat.tracing_config import emit_usage_observation
+from api.services.pipecat.tracing_config import (
+    emit_usage_observation,
+    set_current_campaign_id,
+)
 from api.services.workflow.qa.tracing import extract_trace_id
 
 PULSE_MODEL_NAME = "pulse"
@@ -54,6 +57,7 @@ async def trace_pulse_minutes(workflow_run_id: int, duration) -> None:
         return
 
     set_current_org_id(organization_id)
+    set_current_campaign_id(getattr(workflow_run, "campaign_id", None))
     if not emit_usage_observation(
         trace_id,
         PULSE_SPAN_NAME,
