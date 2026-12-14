@@ -71,11 +71,19 @@ def init_sentry(service: str) -> bool:
     # Local import: api.constants is cheap, but keep this module import-light.
     from api.constants import ENVIRONMENT
 
-    sentry_sdk.init(
-        dsn=dsn,
-        send_default_pii=True,  # same as upstream api/app.py
-        environment=ENVIRONMENT,
-    )
+    # Error reporting must never take a process down: sentry-sdk 2.38 raised
+    # ImportError at init under Starlette 1.x when jinja2 was missing.
+    try:
+        sentry_sdk.init(
+            dsn=dsn,
+            send_default_pii=True,  # same as upstream api/app.py
+            environment=ENVIRONMENT,
+        )
+    except Exception:
+        logger.exception(
+            f"Sentry init FAILED for service={service}; continuing without Sentry"
+        )
+        return False
     sentry_sdk.get_global_scope().set_tag("service", service)
     logger.info(
         f"Sentry initialised for service={service} env={ENVIRONMENT} "

@@ -73,6 +73,17 @@ def test_flag_on_inits_with_service_tag(fake_sdk, monkeypatch):
     assert fake_sdk["scope"].tags == {"service": "campaign-orchestrator"}
 
 
+def test_init_failure_does_not_crash_process(fake_sdk, monkeypatch):
+    def boom(**kwargs):
+        raise ImportError("jinja2 must be installed to use Jinja2Templates")
+
+    monkeypatch.setattr(sentry_setup.sentry_sdk, "init", boom)
+    monkeypatch.setenv("SENTRY_DSN", DSN)
+    monkeypatch.setenv("DATASUTRAM_SENTRY_ENABLED", "true")
+    assert sentry_setup.init_sentry("arq-worker") is False
+    assert fake_sdk["scope"].tags == {}
+
+
 def test_upstream_init_is_never_repeated(fake_sdk, monkeypatch):
     fake_sdk["initialized"] = True  # upstream api/app.py already ran init
     monkeypatch.setenv("SENTRY_DSN", DSN)
