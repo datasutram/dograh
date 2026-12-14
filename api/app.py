@@ -91,6 +91,10 @@ async def lifespan(app: FastAPI):
         # Event-loop lag gauge — per-pod saturation signal read off
         # /health/active-calls during autoscaling load tests.
         metrics.start()
+        # datasutram: metrics-port (no-auth pod port for in-cluster scraping; off unless DATASUTRAM_METRICS_PORT is set)
+        from api.utils import metrics_port
+
+        metrics_port.start()
         loop_lag.start()
         # Routes exceptions that escape tasks and timer callbacks; demotes one
         # known aioice teardown race and leaves everything else at ERROR.
@@ -116,6 +120,7 @@ async def lifespan(app: FastAPI):
                         await close_prompt_cache()
                 finally:
                     await loop_lag.stop()
+                    metrics_port.stop()  # datasutram: metrics-port
                     metrics.stop()
 
 
