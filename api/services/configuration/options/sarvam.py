@@ -279,7 +279,7 @@ SARVAM_LANGUAGES = (
     "ta-IN",
     "te-IN",
 )
-SARVAM_STT_MODELS = ("saarika:v2.5", "saaras:v3")
+SARVAM_STT_MODELS = ("saaras:v4", "saaras:v3", "saarika:v2.5")
 # saarika:v2.5 language codes (unknown = auto-detect)
 SARVAM_STT_LANGUAGES_V25 = (
     "unknown",
@@ -310,6 +310,8 @@ SARVAM_STT_LANGUAGES_V3 = SARVAM_STT_LANGUAGES_V25 + (
     "mai-IN",
     "doi-IN",
 )
+# saaras:v4 covers the same 22 Indian languages plus English as saaras:v3. Full list: https://docs.sarvam.ai/api/api-guides-tutorials/models/saaras
+SARVAM_STT_LANGUAGES_V4 = SARVAM_STT_LANGUAGES_V3
 # Keep in step with SarvamLLMService._SUPPORTED_MODELS in pipecat: offering a
 # model the service rejects turns every call using it into a hard failure at
 # pipeline start. sarvam-30b was listed here after Sarvam withdrew it and was
