@@ -474,6 +474,20 @@ class PipecatEngine:
             )
             logger.info(f"Arguments: {function_call_params.arguments}")
 
+            # datasutram: end-transition-once. The LLM can request the end
+            # transition twice in one response (parallel tool calls). Only the
+            # first may register the closing reply; a duplicate would fail with
+            # "A generated response is already pending" and leave an error
+            # tool result in the conversation.
+            if agent.workflow.nodes[transition_to_node].is_end:
+                if getattr(self, "_end_transition_started", False):
+                    logger.warning(
+                        f"Ignoring duplicate end transition {name}: call is already ending"
+                    )
+                    await function_call_params.result_callback({"status": "done"})
+                    return
+                self._end_transition_started = True
+
             try:
                 # Perform variable extraction before transitioning to new node
                 await self._perform_variable_extraction_if_needed(
@@ -538,6 +552,10 @@ class PipecatEngine:
 
             except Exception as e:
                 logger.error(f"Error in transition function {name}: {str(e)}")
+                # datasutram: end-transition-once — a failed end transition may
+                # be retried, so it must not block the next attempt.
+                if agent.workflow.nodes[transition_to_node].is_end:
+                    self._end_transition_started = False
                 error_result = {"status": "error", "error": str(e)}
                 await function_call_params.result_callback(error_result)
 
