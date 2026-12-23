@@ -15,6 +15,7 @@ from api.services.call_concurrency import (
     call_concurrency,
 )
 from api.services.call_concurrency.rate_limiter import rate_limiter
+from api.services.caller_id import caller_id_rotation  # datasutram: caller-id-rotation
 from api.services.campaign.circuit_breaker import circuit_breaker
 from api.services.campaign.errors import (
     CampaignDispatchPaused,
@@ -227,11 +228,17 @@ class CampaignCallDispatcher:
                 raise ValueError(f"Workflow {workflow_id} not found")
 
             provider = await self.get_provider_for_campaign(campaign)
-            from_number = await rate_limiter.select_from_number(
-                campaign.organization_id,
-                campaign.telephony_configuration_id,
-                provider.from_numbers,
-            )
+            # datasutram: caller-id-rotation (else-branch is the unchanged upstream call)
+            if caller_id_rotation.applies_to(campaign):
+                from_number = await caller_id_rotation.select_for_campaign(
+                    campaign, queued_run, provider.from_numbers
+                )
+            else:
+                from_number = await rate_limiter.select_from_number(
+                    campaign.organization_id,
+                    campaign.telephony_configuration_id,
+                    provider.from_numbers,
+                )
             initial_context = {
                 **merge_external_initial_context({}, queued_run.context_variables),
                 "campaign_id": campaign.id,

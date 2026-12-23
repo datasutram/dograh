@@ -242,6 +242,17 @@ async def _execute_resolved_target(
             raise HTTPException(status_code=400, detail="from_phone_number_not_found")
         from_number = phone_row.address_normalized
 
+    # datasutram: caller-id-rotation (None keeps upstream's default/random pick)
+    if from_number is None:
+        from api.services.caller_id import caller_id_rotation
+
+        from_number = await caller_id_rotation.select_for_api_call(
+            target.organization_id,
+            resolved_cfg_id,
+            getattr(provider, "from_numbers", None) or [],
+            request.phone_number,
+        )
+
     # 7. Determine the workflow run mode based on provider type
     workflow_run_mode = provider.PROVIDER_NAME
 

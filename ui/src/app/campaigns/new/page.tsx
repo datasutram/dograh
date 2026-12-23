@@ -3,7 +3,7 @@
 import { ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ITimezoneOption } from 'react-timezone-select';
 import { toast } from 'sonner';
 
@@ -13,6 +13,7 @@ import {
     listTelephonyConfigurationsApiV1OrganizationsTelephonyConfigsGet
 } from '@/client/sdk.gen';
 import type { TelephonyConfigurationListItem, TrafficVariantRequest } from '@/client/types.gen';
+import CallerIdRotationSettings, { type CallerIdRotationHandle } from '@/components/caller-id/CallerIdRotationSettings';
 import { PageShell } from '@/components/layout/PageShell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -36,6 +37,7 @@ import TrafficSplitEditor, { trafficSplitError } from '../TrafficSplitEditor';
 export default function NewCampaignPage() {
     const { user, getAccessToken, redirectToLogin, loading } = useAuth();
     const router = useRouter();
+    const callerIdRotation = useRef<CallerIdRotationHandle>(null); // datasutram: caller-id-rotation
 
     // Form state
     const [campaignName, setCampaignName] = useState('');
@@ -289,6 +291,9 @@ export default function NewCampaignPage() {
             }
 
             if (response.data) {
+                // datasutram: caller-id-rotation
+                const rotationError = await callerIdRotation.current?.save(response.data.id);
+                if (rotationError) toast.error(`Caller-ID rotation not saved: ${rotationError}`);
                 toast.success('Campaign created successfully');
                 router.push(`/campaigns/${response.data.id}`);
             }
@@ -482,6 +487,12 @@ export default function NewCampaignPage() {
                                     />
                                 </CollapsibleContent>
                             </Collapsible>
+
+                            {/* datasutram: caller-id-rotation */}
+                            <CallerIdRotationSettings
+                                ref={callerIdRotation}
+                                telephonyConfigurationId={selectedTelephonyConfigId ? parseInt(selectedTelephonyConfigId) : null}
+                            />
 
                             {createError && (
                                 <div className="rounded-md bg-destructive/15 p-3 text-sm text-destructive">

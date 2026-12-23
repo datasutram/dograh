@@ -16,6 +16,7 @@ import {
     startCampaignApiV1CampaignCampaignIdStartPost,
 } from '@/client/sdk.gen';
 import type { CampaignResponse } from '@/client/types.gen';
+import CallerIdRotationBadge from '@/components/caller-id/CallerIdRotationBadge';
 import { PageShell } from '@/components/layout/PageShell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -497,6 +498,8 @@ export default function CampaignDetailPage() {
                                 <Badge variant={getStateBadgeVariant(campaign.state)}>
                                     {campaign.state}
                                 </Badge>
+                                {/* datasutram: caller-id-rotation */}
+                                <CallerIdRotationBadge campaignId={campaignId} />
                                 <span className="text-muted-foreground">
                                     Created {formatDate(campaign.created_at, organizationTimezone)}
                                 </span>
